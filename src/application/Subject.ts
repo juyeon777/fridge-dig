@@ -1,7 +1,7 @@
 /**
  * [Observer 패턴] 값이 바뀌면 구독한 모든 관찰자에게 알립니다.
  * - Subject: Subject (PantryFacade의 store, status)
- * - Observer: ReportPanel, ItemList, SaveBanner, UndoBar 화면과 tabTitleObserver
+ * - Observer: ReportPanel, ItemList, SaveBanner, StatusBar 등 화면과 tabTitleObserver
  */
 export class Subject<T> {
   private value: T
