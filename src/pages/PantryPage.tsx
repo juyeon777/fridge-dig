@@ -1,202 +1,50 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { FirestoreItemRepository } from '../data/FirestoreItemRepository'
-import type { ItemRepository } from '../data/ItemRepository'
-import { toDay } from '../domain/day'
-import { foodFactories } from '../domain/foodFactory'
-import { FoodItem, type StateKey } from '../domain/foodState'
-import { expiryCalculator } from '../domain/expiry'
-import { RuleError, type Category, type Item, type Storage } from '../domain/item'
-import { db } from '../lib/firebase'
+import { useEffect, useState } from 'react'
+import { createPantry } from '../application/createPantry'
+import { tabTitleObserver } from '../application/tabTitleObserver'
+import ItemForm from '../components/ItemForm'
+import ItemList from '../components/ItemList'
+import ReportPanel from '../components/ReportPanel'
+import SaveBanner from '../components/SaveBanner'
+import StatusBar from '../components/StatusBar'
+import { usePantryStore } from '../components/usePantry'
+import type { FoodItem } from '../domain/foodState'
 
-const STORAGES: Record<Storage, string> = { fridge: '냉장', freezer: '냉동', room: '실온' }
-
-const STATE_COLORS: Record<StateKey, string> = {
-  fresh: 'border-emerald-400',
-  soon: 'border-amber-400',
-  expired: 'border-rose-400',
-  consumed: '',
-  discarded: '',
-}
-
-const SAVE_TIMEOUT = 8000
-const emptyForm = () => foodFactories.vegetable.createDraft(new Date())
-
-const inputClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
-const buttonClass = 'rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-40'
-
+/** uid가 바뀌면 App에서 key로 새로 만들어지므로, 사용자마다 냉장고가 하나씩 생깁니다. */
 function PantryPage({ uid }: { uid: string }) {
-  const [items, setItems] = useState<Item[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [form, setForm] = useState(emptyForm)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [message, setMessage] = useState('')
-  const [pending, setPending] = useState(false)
-  const [hasUnsaved, setHasUnsaved] = useState(false)
+  const [pantry] = useState(() => createPantry(uid))
+  const [editing, setEditing] = useState<FoodItem>()
+  const { loading } = usePantryStore(pantry)
 
-  const repository: ItemRepository = useMemo(() => new FirestoreItemRepository(db, uid), [uid])
-
-  useEffect(
-    () =>
-      repository.watch(
-        (snapshot) => {
-          setHasUnsaved(snapshot.hasUnsaved)
-          setItems(snapshot.items)
-        },
-        () => setLoadFailed(true),
-      ),
-    [repository],
-  )
-
-  const editingItem = items?.find((i) => i.id === editingId)
-  const expiryLocked = editingItem !== undefined && !new FoodItem(editingItem, new Date()).can('changeExpiry')
-
-  function change(patch: Partial<typeof form>) {
-    const next = { ...form, ...patch }
-    // 새로 넣을 때 분류를 바꾸면 그 분류에 맞는 보관 방식을 제안합니다.
-    if (!editingId && patch.category) {
-      next.storage = foodFactories[patch.category].createDraft(new Date()).storage
+  useEffect(() => {
+    const stopTitle = tabTitleObserver(pantry)
+    const stop = pantry.start()
+    return () => {
+      stop()
+      stopTitle()
     }
-    if (!expiryLocked && (patch.category || patch.storage || patch.purchasedOn) && next.purchasedOn) {
-      next.expiresOn = expiryCalculator.suggest(next.category, next.storage, next.purchasedOn)
-    }
-    setForm(next)
-  }
+  }, [pantry])
 
-  async function save(action: () => Promise<unknown>) {
-    setMessage('')
-    if (!navigator.onLine) {
-      setMessage('인터넷 연결이 끊겨 저장하지 못했습니다. 연결을 확인해주세요.')
-      return false
-    }
-    setPending(true)
-    try {
-      const write = action()
-      const result = await Promise.race([
-        write.then(() => 'saved' as const),
-        new Promise<'slow'>((done) => setTimeout(() => done('slow'), SAVE_TIMEOUT)),
-      ])
-      if (result === 'slow') {
-        // 요청은 대기열에 남아 있으므로, 나중에 거절되면 그때 실패를 알립니다.
-        write.catch(() => setMessage('저장하지 못했습니다. 잠시 후 다시 시도해주세요.'))
-        setMessage('서버 응답이 늦어지고 있습니다. 저장이 끝날 때까지 이 화면을 닫지 마세요.')
-      }
-      return true
-    } catch {
-      setMessage('저장하지 못했습니다. 잠시 후 다시 시도해주세요.')
-      return false
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    let data
-    try {
-      data = foodFactories[form.category].createContent(form, new Date())
-    } catch (e) {
-      if (!(e instanceof RuleError)) throw e
-      return setMessage(e.message)
-    }
-    const ok = await save(() =>
-      editingId
-        ? repository.update(editingId, data)
-        : repository.add(data),
+  if (loading === 'error')
+    return (
+      <p role="alert" className="p-10 text-center text-rose-700">
+        식재료를 불러오지 못했습니다. 새로고침해주세요.
+      </p>
     )
-    if (ok) {
-      setForm(emptyForm())
-      setEditingId(null)
-    }
-  }
-
-  function resolve(food: FoodItem, action: 'consume' | 'discard') {
-    try {
-      const status = food[action]()
-      void save(() => repository.changeStatus(food.data.id, status))
-    } catch (e) {
-      if (!(e instanceof RuleError)) throw e
-      setMessage(e.message)
-    }
-  }
-
-  if (loadFailed)
-    return <p role="alert" className="p-10 text-center text-rose-700">식재료를 불러오지 못했습니다. 새로고침해주세요.</p>
-  if (!items) return <p className="p-10 text-center text-slate-500">냉장고를 여는 중…</p>
-
-  const now = new Date()
-  const today = toDay(now)
-  const active = items
-    .filter((i) => i.status === 'active')
-    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn))
-  const done = items.filter(
-    (i) => i.status !== 'active' && i.resolvedAt && toDay(i.resolvedAt).slice(0, 7) === today.slice(0, 7),
-  )
-  const consumed = done.filter((i) => i.status === 'consumed')
-  const wasted = done.filter((i) => i.status === 'discarded').reduce((sum, i) => sum + i.price, 0)
+  if (loading === 'loading')
+    return <p className="p-10 text-center text-slate-500">냉장고를 여는 중…</p>
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      {hasUnsaved && (
-        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          아직 서버에 저장되지 않은 변경이 있어요. 저장 중…
-        </p>
-      )}
-      <section className="rounded-2xl bg-white p-4">
-        <h2 className="font-bold">이번 달 리포트</h2>
-        <p>
-          소비율 {done.length ? Math.round((consumed.length / done.length) * 100) : 0}% · 버린 금액{' '}
-          {wasted.toLocaleString()}원
-        </p>
-      </section>
-
-      <form onSubmit={handleSubmit} noValidate className="rounded-2xl bg-white p-4">
-        {/* 저장 중 입력한 내용이 초기화로 사라지지 않도록 잠급니다. */}
-        <fieldset disabled={pending} className="grid grid-cols-2 gap-2">
-        <input className={inputClass} aria-label="이름" placeholder="식재료 이름" value={form.name} onChange={(e) => change({ name: e.target.value })} />
-        <input className={inputClass} aria-label="가격" placeholder="가격(원)" inputMode="numeric" value={form.price} onChange={(e) => change({ price: e.target.value })} />
-        <select className={inputClass} aria-label="분류" value={form.category} onChange={(e) => change({ category: e.target.value as Category })}>
-          {Object.values(foodFactories).map((f) => <option key={f.category} value={f.category}>{f.icon} {f.label}</option>)}
-        </select>
-        <select className={inputClass} aria-label="보관" value={form.storage} onChange={(e) => change({ storage: e.target.value as Storage })}>
-          {Object.entries(STORAGES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <label className="text-sm">구매일<input type="date" className={`${inputClass} w-full`} value={form.purchasedOn} onChange={(e) => change({ purchasedOn: e.target.value })} /></label>
-        <label className="text-sm">소비기한<input type="date" disabled={expiryLocked} className={`${inputClass} w-full disabled:bg-slate-100`} value={form.expiresOn} onChange={(e) => change({ expiresOn: e.target.value })} /></label>
-        {expiryLocked && <p className="col-span-2 text-sm text-slate-500">기한이 지난 식재료는 소비기한을 바꿀 수 없어요.</p>}
-        <button disabled={pending} className="col-span-2 rounded-lg bg-sky-600 py-2 font-semibold text-white disabled:opacity-50">
-          {editingId ? '수정 저장' : '냉장고에 넣기'}
-        </button>
-        {editingId && (
-          <button type="button" className={`${buttonClass} col-span-2`} onClick={() => { setEditingId(null); setForm(emptyForm()) }}>수정 취소</button>
-        )}
-        {message && <p role="alert" className="col-span-2 text-sm text-rose-700">{message}</p>}
-        </fieldset>
-      </form>
-
-      {active.length === 0 && <p className="p-6 text-center text-slate-500">냉장고가 텅 비었어요. 첫 식재료를 넣어보세요.</p>}
-      <ul className="flex flex-col gap-2">
-        {active.map((item) => {
-          const food = new FoodItem(item, now)
-          const left = food.daysLeft
-          return (
-            <li key={item.id} className={`rounded-xl border-l-4 bg-white p-3 ${STATE_COLORS[food.stateKey]}`}>
-              <p className="font-semibold">
-                {foodFactories[item.category].icon} {item.name}{' '}
-                <span className="text-sm font-normal text-slate-500">
-                  {STORAGES[item.storage]} · {left < 0 ? `${-left}일 지남` : left === 0 ? '오늘까지' : `D-${left}`}
-                </span>
-                {item.unsaved && <span className="ml-2 text-sm font-normal text-amber-700">저장 중…</span>}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button disabled={pending || !food.can('consume')} className={buttonClass} onClick={() => resolve(food, 'consume')}>먹었어요</button>
-                <button disabled={pending} className={buttonClass} onClick={() => resolve(food, 'discard')}>버렸어요</button>
-                <button disabled={pending} className={buttonClass} onClick={() => { setEditingId(item.id); setForm({ name: item.name, category: item.category, storage: item.storage, price: String(item.price), purchasedOn: item.purchasedOn, expiresOn: item.expiresOn }) }}>수정</button>
-                <button disabled={pending} className={buttonClass} onClick={() => { if (confirm(`${item.name}을(를) 삭제할까요?`)) void save(() => repository.remove(item.id)) }}>삭제</button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+      <SaveBanner pantry={pantry} />
+      <ReportPanel pantry={pantry} />
+      <ItemForm
+        key={editing?.data.id ?? 'new'}
+        pantry={pantry}
+        editing={editing}
+        onDone={() => setEditing(undefined)}
+      />
+      <StatusBar pantry={pantry} />
+      <ItemList pantry={pantry} onEdit={setEditing} />
     </main>
   )
 }
