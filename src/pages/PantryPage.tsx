@@ -9,24 +9,10 @@ import {
   Timestamp,
   updateDoc,
 } from 'firebase/firestore'
+import { endOfDay, toDay, daysBetween } from '../domain/day'
+import { expiryCalculator } from '../domain/expiry'
+import type { Category, Item, Storage } from '../domain/item'
 import { db } from '../lib/firebase'
-
-type Category = 'meat' | 'seafood' | 'vegetable' | 'fruit' | 'dairy' | 'etc'
-type Storage = 'fridge' | 'freezer' | 'room'
-type Status = 'active' | 'consumed' | 'discarded'
-
-interface Item {
-  id: string
-  name: string
-  category: Category
-  storage: Storage
-  price: number
-  purchasedOn: string
-  expiresOn: string
-  status: Status
-  resolvedAt: Date | null
-  unsaved: boolean
-}
 
 const CATEGORIES: Record<Category, string> = {
   meat: '🥩 육류',
@@ -39,36 +25,6 @@ const CATEGORIES: Record<Category, string> = {
 const STORAGES: Record<Storage, string> = { fridge: '냉장', freezer: '냉동', room: '실온' }
 
 const SAVE_TIMEOUT = 8000
-const DAY = 24 * 60 * 60 * 1000
-const toDay = (date: Date) => new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
-const addDays = (day: string, n: number) =>
-  new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
-// 소비기한 당일(한국 시간)의 마지막 순간
-const endOfDay = (day: string) => Timestamp.fromDate(new Date(`${day}T23:59:59.999+09:00`))
-
-function suggestExpiry(category: Category, storage: Storage, purchasedOn: string) {
-  let days = 7
-  if (storage === 'fridge') {
-    if (category === 'meat') days = 3
-    else if (category === 'seafood') days = 2
-    else if (category === 'vegetable') days = 7
-    else if (category === 'fruit') days = 10
-    else if (category === 'dairy') days = 10
-    else days = 14
-  } else if (storage === 'freezer') {
-    if (category === 'meat') days = 90
-    else if (category === 'seafood') days = 60
-    else if (category === 'dairy') days = 30
-    else days = 180
-  } else {
-    if (category === 'meat' || category === 'seafood' || category === 'dairy') days = 0
-    else if (category === 'vegetable') days = 4
-    else if (category === 'fruit') days = 5
-    else days = 60
-  }
-  return addDays(purchasedOn, days)
-}
-
 function emptyForm() {
   const today = toDay(new Date())
   return {
@@ -77,7 +33,7 @@ function emptyForm() {
     storage: 'fridge' as Storage,
     price: '',
     purchasedOn: today,
-    expiresOn: suggestExpiry('vegetable', 'fridge', today),
+    expiresOn: expiryCalculator.suggest('vegetable', 'fridge', today),
   }
 }
 
@@ -130,7 +86,7 @@ function PantryPage({ uid }: { uid: string }) {
   function change(patch: Partial<typeof form>) {
     const next = { ...form, ...patch }
     if (!expiryLocked && (patch.category || patch.storage || patch.purchasedOn) && next.purchasedOn) {
-      next.expiresOn = suggestExpiry(next.category, next.storage, next.purchasedOn)
+      next.expiresOn = expiryCalculator.suggest(next.category, next.storage, next.purchasedOn)
     }
     setForm(next)
   }
@@ -180,7 +136,7 @@ function PantryPage({ uid }: { uid: string }) {
       storage: form.storage,
       price,
       purchasedOn: form.purchasedOn,
-      expiresAt: endOfDay(form.expiresOn),
+      expiresAt: Timestamp.fromDate(endOfDay(form.expiresOn)),
     }
     const ok = await save(() =>
       editingId
@@ -262,7 +218,7 @@ function PantryPage({ uid }: { uid: string }) {
       {active.length === 0 && <p className="p-6 text-center text-slate-500">냉장고가 텅 비었어요. 첫 식재료를 넣어보세요.</p>}
       <ul className="flex flex-col gap-2">
         {active.map((item) => {
-          const left = Math.round((Date.parse(item.expiresOn) - Date.parse(today)) / DAY)
+          const left = daysBetween(today, item.expiresOn)
           const color = left < 0 ? 'border-rose-400' : left <= 3 ? 'border-amber-400' : 'border-emerald-400'
           return (
             <li key={item.id} className={`rounded-xl border-l-4 bg-white p-3 ${color}`}>
