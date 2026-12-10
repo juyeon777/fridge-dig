@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
     "test:rules": "firebase emulators:exec --only firestore --project fridge-dig-rules-test \"vitest run --config vitest.rules.config.ts\""
