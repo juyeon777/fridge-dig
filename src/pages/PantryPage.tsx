@@ -10,19 +10,12 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { endOfDay, toDay } from '../domain/day'
+import { foodFactories } from '../domain/foodFactory'
 import { FoodItem, type StateKey } from '../domain/foodState'
 import { expiryCalculator } from '../domain/expiry'
 import { RuleError, type Category, type Item, type Storage } from '../domain/item'
 import { db } from '../lib/firebase'
 
-const CATEGORIES: Record<Category, string> = {
-  meat: '🥩 육류',
-  seafood: '🐟 해산물',
-  vegetable: '🥬 채소',
-  fruit: '🍎 과일',
-  dairy: '🥛 유제품·달걀',
-  etc: '🫙 기타',
-}
 const STORAGES: Record<Storage, string> = { fridge: '냉장', freezer: '냉동', room: '실온' }
 
 const STATE_COLORS: Record<StateKey, string> = {
@@ -34,17 +27,7 @@ const STATE_COLORS: Record<StateKey, string> = {
 }
 
 const SAVE_TIMEOUT = 8000
-function emptyForm() {
-  const today = toDay(new Date())
-  return {
-    name: '',
-    category: 'vegetable' as Category,
-    storage: 'fridge' as Storage,
-    price: '',
-    purchasedOn: today,
-    expiresOn: expiryCalculator.suggest('vegetable', 'fridge', today),
-  }
-}
+const emptyForm = () => foodFactories.vegetable.createDraft(new Date())
 
 const inputClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-40'
@@ -94,6 +77,10 @@ function PantryPage({ uid }: { uid: string }) {
 
   function change(patch: Partial<typeof form>) {
     const next = { ...form, ...patch }
+    // 새로 넣을 때 분류를 바꾸면 그 분류에 맞는 보관 방식을 제안합니다.
+    if (!editingId && patch.category) {
+      next.storage = foodFactories[patch.category].createDraft(new Date()).storage
+    }
     if (!expiryLocked && (patch.category || patch.storage || patch.purchasedOn) && next.purchasedOn) {
       next.expiresOn = expiryCalculator.suggest(next.category, next.storage, next.purchasedOn)
     }
@@ -129,23 +116,13 @@ function PantryPage({ uid }: { uid: string }) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const name = form.name.trim()
-    const price = Number(form.price || 0)
-    if (!name) return setMessage('식재료 이름을 입력해주세요.')
-    if (name.length > 30) return setMessage('이름은 30자 이내로 입력해주세요.')
-    if (!Number.isInteger(price) || price < 0 || price > 1000000)
-      return setMessage('가격은 0원 이상 100만원 이하의 정수로 입력해주세요.')
-    if (!form.purchasedOn || !form.expiresOn) return setMessage('날짜를 입력해주세요.')
-    if (form.purchasedOn > toDay(new Date())) return setMessage('구매일은 미래일 수 없습니다.')
-    if (form.expiresOn < form.purchasedOn) return setMessage('소비기한은 구매일 이후여야 합니다.')
-
-    const data = {
-      name,
-      category: form.category,
-      storage: form.storage,
-      price,
-      purchasedOn: form.purchasedOn,
-      expiresAt: Timestamp.fromDate(endOfDay(form.expiresOn)),
+    let data
+    try {
+      const { expiresOn, ...content } = foodFactories[form.category].createContent(form, new Date())
+      data = { ...content, expiresAt: Timestamp.fromDate(endOfDay(expiresOn)) }
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e
+      return setMessage(e.message)
     }
     const ok = await save(() =>
       editingId
@@ -211,7 +188,7 @@ function PantryPage({ uid }: { uid: string }) {
         <input className={inputClass} aria-label="이름" placeholder="식재료 이름" value={form.name} onChange={(e) => change({ name: e.target.value })} />
         <input className={inputClass} aria-label="가격" placeholder="가격(원)" inputMode="numeric" value={form.price} onChange={(e) => change({ price: e.target.value })} />
         <select className={inputClass} aria-label="분류" value={form.category} onChange={(e) => change({ category: e.target.value as Category })}>
-          {Object.entries(CATEGORIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.values(foodFactories).map((f) => <option key={f.category} value={f.category}>{f.icon} {f.label}</option>)}
         </select>
         <select className={inputClass} aria-label="보관" value={form.storage} onChange={(e) => change({ storage: e.target.value as Storage })}>
           {Object.entries(STORAGES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -237,7 +214,7 @@ function PantryPage({ uid }: { uid: string }) {
           return (
             <li key={item.id} className={`rounded-xl border-l-4 bg-white p-3 ${STATE_COLORS[food.stateKey]}`}>
               <p className="font-semibold">
-                {CATEGORIES[item.category].split(' ')[0]} {item.name}{' '}
+                {foodFactories[item.category].icon} {item.name}{' '}
                 <span className="text-sm font-normal text-slate-500">
                   {STORAGES[item.storage]} · {left < 0 ? `${-left}일 지남` : left === 0 ? '오늘까지' : `D-${left}`}
                 </span>
