@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { auth } from './lib/firebase'
 import LoginPage from './pages/LoginPage'
+import PantryPage from './pages/PantryPage'
 
 function App() {
   // undefined: 로그인 상태 확인 중, null: 비로그인
@@ -43,7 +44,7 @@ function App() {
           {error}
         </p>
       )}
-      <main className="p-10 text-center text-slate-500">냉장고를 준비하고 있어요.</main>
+      <PantryPage key={user.uid} uid={user.uid} />
     </div>
   )
 }
