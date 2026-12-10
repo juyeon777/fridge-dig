@@ -25,6 +25,7 @@ interface Item {
   expiresOn: string
   status: Status
   resolvedAt: Date | null
+  unsaved: boolean
 }
 
 const CATEGORIES: Record<Category, string> = {
@@ -37,6 +38,7 @@ const CATEGORIES: Record<Category, string> = {
 }
 const STORAGES: Record<Storage, string> = { fridge: '냉장', freezer: '냉동', room: '실온' }
 
+const SAVE_TIMEOUT = 8000
 const DAY = 24 * 60 * 60 * 1000
 const toDay = (date: Date) => new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
 const addDays = (day: string, n: number) =>
@@ -89,12 +91,16 @@ function PantryPage({ uid }: { uid: string }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
+  const [hasUnsaved, setHasUnsaved] = useState(false)
 
   useEffect(
     () =>
       onSnapshot(
         collection(db, 'users', uid, 'items'),
-        (snapshot) =>
+        // 서버 저장 여부가 바뀔 때도 알림을 받아 '저장 중' 표시를 갱신합니다.
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          setHasUnsaved(snapshot.metadata.hasPendingWrites)
           setItems(
             snapshot.docs.map((d) => {
               const data = d.data()
@@ -108,17 +114,22 @@ function PantryPage({ uid }: { uid: string }) {
                 expiresOn: toDay(data.expiresAt.toDate()),
                 status: data.status,
                 resolvedAt: data.resolvedAt?.toDate() ?? null,
+                unsaved: d.metadata.hasPendingWrites,
               }
             }),
-          ),
+          )
+        },
         () => setLoadFailed(true),
       ),
     [uid],
   )
 
+  const editingItem = items?.find((i) => i.id === editingId)
+  const expiryLocked = editingItem !== undefined && editingItem.expiresOn < toDay(new Date())
+
   function change(patch: Partial<typeof form>) {
     const next = { ...form, ...patch }
-    if ((patch.category || patch.storage || patch.purchasedOn) && next.purchasedOn) {
+    if (!expiryLocked && (patch.category || patch.storage || patch.purchasedOn) && next.purchasedOn) {
       next.expiresOn = suggestExpiry(next.category, next.storage, next.purchasedOn)
     }
     setForm(next)
@@ -126,9 +137,22 @@ function PantryPage({ uid }: { uid: string }) {
 
   async function save(action: () => Promise<unknown>) {
     setMessage('')
+    if (!navigator.onLine) {
+      setMessage('인터넷 연결이 끊겨 저장하지 못했습니다. 연결을 확인해주세요.')
+      return false
+    }
     setPending(true)
     try {
-      await action()
+      const write = action()
+      const result = await Promise.race([
+        write.then(() => 'saved' as const),
+        new Promise<'slow'>((done) => setTimeout(() => done('slow'), SAVE_TIMEOUT)),
+      ])
+      if (result === 'slow') {
+        // 요청은 대기열에 남아 있으므로, 나중에 거절되면 그때 실패를 알립니다.
+        write.catch(() => setMessage('저장하지 못했습니다. 잠시 후 다시 시도해주세요.'))
+        setMessage('서버 응답이 늦어지고 있습니다. 저장이 끝날 때까지 이 화면을 닫지 마세요.')
+      }
       return true
     } catch {
       setMessage('저장하지 못했습니다. 잠시 후 다시 시도해주세요.')
@@ -198,6 +222,11 @@ function PantryPage({ uid }: { uid: string }) {
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
+      {hasUnsaved && (
+        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          아직 서버에 저장되지 않은 변경이 있어요. 저장 중…
+        </p>
+      )}
       <section className="rounded-2xl bg-white p-4">
         <h2 className="font-bold">이번 달 리포트</h2>
         <p>
@@ -218,7 +247,8 @@ function PantryPage({ uid }: { uid: string }) {
           {Object.entries(STORAGES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <label className="text-sm">구매일<input type="date" className={`${inputClass} w-full`} value={form.purchasedOn} onChange={(e) => change({ purchasedOn: e.target.value })} /></label>
-        <label className="text-sm">소비기한<input type="date" className={`${inputClass} w-full`} value={form.expiresOn} onChange={(e) => change({ expiresOn: e.target.value })} /></label>
+        <label className="text-sm">소비기한<input type="date" disabled={expiryLocked} className={`${inputClass} w-full disabled:bg-slate-100`} value={form.expiresOn} onChange={(e) => change({ expiresOn: e.target.value })} /></label>
+        {expiryLocked && <p className="col-span-2 text-sm text-slate-500">기한이 지난 식재료는 소비기한을 바꿀 수 없어요.</p>}
         <button disabled={pending} className="col-span-2 rounded-lg bg-sky-600 py-2 font-semibold text-white disabled:opacity-50">
           {editingId ? '수정 저장' : '냉장고에 넣기'}
         </button>
@@ -241,6 +271,7 @@ function PantryPage({ uid }: { uid: string }) {
                 <span className="text-sm font-normal text-slate-500">
                   {STORAGES[item.storage]} · {left < 0 ? `${-left}일 지남` : left === 0 ? '오늘까지' : `D-${left}`}
                 </span>
+                {item.unsaved && <span className="ml-2 text-sm font-normal text-amber-700">저장 중…</span>}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button disabled={pending || left < 0} className={buttonClass} onClick={() => resolve(item, 'consumed')}>먹었어요</button>
