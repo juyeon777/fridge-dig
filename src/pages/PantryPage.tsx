@@ -1,13 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  updateDoc,
-} from 'firebase/firestore'
-import { FirestoreItemAdapter } from '../data/FirestoreItemAdapter'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { FirestoreItemRepository } from '../data/FirestoreItemRepository'
+import type { ItemRepository } from '../data/ItemRepository'
 import { toDay } from '../domain/day'
 import { foodFactories } from '../domain/foodFactory'
 import { FoodItem, type StateKey } from '../domain/foodState'
@@ -40,21 +33,18 @@ function PantryPage({ uid }: { uid: string }) {
   const [pending, setPending] = useState(false)
   const [hasUnsaved, setHasUnsaved] = useState(false)
 
+  const repository: ItemRepository = useMemo(() => new FirestoreItemRepository(db, uid), [uid])
+
   useEffect(
     () =>
-      onSnapshot(
-        collection(db, 'users', uid, 'items'),
-        // 서버 저장 여부가 바뀔 때도 알림을 받아 '저장 중' 표시를 갱신합니다.
-        { includeMetadataChanges: true },
+      repository.watch(
         (snapshot) => {
-          setHasUnsaved(snapshot.metadata.hasPendingWrites)
-          setItems(
-            snapshot.docs.map((d) => new FirestoreItemAdapter(d)),
-          )
+          setHasUnsaved(snapshot.hasUnsaved)
+          setItems(snapshot.items)
         },
         () => setLoadFailed(true),
       ),
-    [uid],
+    [repository],
   )
 
   const editingItem = items?.find((i) => i.id === editingId)
@@ -110,8 +100,8 @@ function PantryPage({ uid }: { uid: string }) {
     }
     const ok = await save(() =>
       editingId
-        ? updateDoc(doc(db, 'users', uid, 'items', editingId), FirestoreItemAdapter.toContentFields(data))
-        : addDoc(collection(db, 'users', uid, 'items'), FirestoreItemAdapter.toNewFields(data)),
+        ? repository.update(editingId, data)
+        : repository.add(data),
     )
     if (ok) {
       setForm(emptyForm())
@@ -122,9 +112,7 @@ function PantryPage({ uid }: { uid: string }) {
   function resolve(food: FoodItem, action: 'consume' | 'discard') {
     try {
       const status = food[action]()
-      void save(() =>
-        updateDoc(doc(db, 'users', uid, 'items', food.data.id), FirestoreItemAdapter.toStatusFields(status)),
-      )
+      void save(() => repository.changeStatus(food.data.id, status))
     } catch (e) {
       if (!(e instanceof RuleError)) throw e
       setMessage(e.message)
@@ -203,7 +191,7 @@ function PantryPage({ uid }: { uid: string }) {
                 <button disabled={pending || !food.can('consume')} className={buttonClass} onClick={() => resolve(food, 'consume')}>먹었어요</button>
                 <button disabled={pending} className={buttonClass} onClick={() => resolve(food, 'discard')}>버렸어요</button>
                 <button disabled={pending} className={buttonClass} onClick={() => { setEditingId(item.id); setForm({ name: item.name, category: item.category, storage: item.storage, price: String(item.price), purchasedOn: item.purchasedOn, expiresOn: item.expiresOn }) }}>수정</button>
-                <button disabled={pending} className={buttonClass} onClick={() => { if (confirm(`${item.name}을(를) 삭제할까요?`)) void save(() => deleteDoc(doc(db, 'users', uid, 'items', item.id))) }}>삭제</button>
+                <button disabled={pending} className={buttonClass} onClick={() => { if (confirm(`${item.name}을(를) 삭제할까요?`)) void save(() => repository.remove(item.id)) }}>삭제</button>
               </div>
             </li>
           )
