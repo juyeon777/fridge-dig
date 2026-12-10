@@ -91,6 +91,17 @@ describe('서비스 규칙', () => {
     await assertFails(updateDoc(alice(), { ...resolve('consumed'), expiresAt: daysLater(5) }))
   })
 
+  it('만료된 식재료는 기한을 바꿀 수 없고 다른 내용은 수정할 수 있다', async () => {
+    await seed({ expiresAt: daysLater(-1) })
+    await assertFails(updateDoc(alice(), { expiresAt: daysLater(5) }))
+    await assertSucceeds(updateDoc(alice(), { name: '오래된 우유' }))
+  })
+
+  it('만료 전에는 기한을 바꿀 수 있다', async () => {
+    await seed()
+    await assertSucceeds(updateDoc(alice(), { expiresAt: daysLater(30) }))
+  })
+
   it('처리한 식재료는 수정·삭제할 수 없고 되돌리기만 가능하다', async () => {
     await seed({ status: 'consumed', resolvedAt: Timestamp.now() })
     await assertFails(updateDoc(alice(), { name: '변경' }))
