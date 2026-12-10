@@ -9,9 +9,10 @@ import {
   Timestamp,
   updateDoc,
 } from 'firebase/firestore'
-import { endOfDay, toDay, daysBetween } from '../domain/day'
+import { endOfDay, toDay } from '../domain/day'
+import { FoodItem, type StateKey } from '../domain/foodState'
 import { expiryCalculator } from '../domain/expiry'
-import type { Category, Item, Storage } from '../domain/item'
+import { RuleError, type Category, type Item, type Storage } from '../domain/item'
 import { db } from '../lib/firebase'
 
 const CATEGORIES: Record<Category, string> = {
@@ -23,6 +24,14 @@ const CATEGORIES: Record<Category, string> = {
   etc: '🫙 기타',
 }
 const STORAGES: Record<Storage, string> = { fridge: '냉장', freezer: '냉동', room: '실온' }
+
+const STATE_COLORS: Record<StateKey, string> = {
+  fresh: 'border-emerald-400',
+  soon: 'border-amber-400',
+  expired: 'border-rose-400',
+  consumed: '',
+  discarded: '',
+}
 
 const SAVE_TIMEOUT = 8000
 function emptyForm() {
@@ -81,7 +90,7 @@ function PantryPage({ uid }: { uid: string }) {
   )
 
   const editingItem = items?.find((i) => i.id === editingId)
-  const expiryLocked = editingItem !== undefined && editingItem.expiresOn < toDay(new Date())
+  const expiryLocked = editingItem !== undefined && !new FoodItem(editingItem, new Date()).can('changeExpiry')
 
   function change(patch: Partial<typeof form>) {
     const next = { ...form, ...patch }
@@ -154,19 +163,24 @@ function PantryPage({ uid }: { uid: string }) {
     }
   }
 
-  function resolve(item: Item, status: 'consumed' | 'discarded') {
-    if (status === 'consumed' && item.expiresOn < toDay(new Date()))
-      return setMessage('만료된 식재료는 소비 처리할 수 없습니다.')
-    void save(() =>
-      updateDoc(doc(db, 'users', uid, 'items', item.id), { status, resolvedAt: serverTimestamp() }),
-    )
+  function resolve(food: FoodItem, action: 'consume' | 'discard') {
+    try {
+      const status = food[action]()
+      void save(() =>
+        updateDoc(doc(db, 'users', uid, 'items', food.data.id), { status, resolvedAt: serverTimestamp() }),
+      )
+    } catch (e) {
+      if (!(e instanceof RuleError)) throw e
+      setMessage(e.message)
+    }
   }
 
   if (loadFailed)
     return <p role="alert" className="p-10 text-center text-rose-700">식재료를 불러오지 못했습니다. 새로고침해주세요.</p>
   if (!items) return <p className="p-10 text-center text-slate-500">냉장고를 여는 중…</p>
 
-  const today = toDay(new Date())
+  const now = new Date()
+  const today = toDay(now)
   const active = items
     .filter((i) => i.status === 'active')
     .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn))
@@ -218,10 +232,10 @@ function PantryPage({ uid }: { uid: string }) {
       {active.length === 0 && <p className="p-6 text-center text-slate-500">냉장고가 텅 비었어요. 첫 식재료를 넣어보세요.</p>}
       <ul className="flex flex-col gap-2">
         {active.map((item) => {
-          const left = daysBetween(today, item.expiresOn)
-          const color = left < 0 ? 'border-rose-400' : left <= 3 ? 'border-amber-400' : 'border-emerald-400'
+          const food = new FoodItem(item, now)
+          const left = food.daysLeft
           return (
-            <li key={item.id} className={`rounded-xl border-l-4 bg-white p-3 ${color}`}>
+            <li key={item.id} className={`rounded-xl border-l-4 bg-white p-3 ${STATE_COLORS[food.stateKey]}`}>
               <p className="font-semibold">
                 {CATEGORIES[item.category].split(' ')[0]} {item.name}{' '}
                 <span className="text-sm font-normal text-slate-500">
@@ -230,8 +244,8 @@ function PantryPage({ uid }: { uid: string }) {
                 {item.unsaved && <span className="ml-2 text-sm font-normal text-amber-700">저장 중…</span>}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button disabled={pending || left < 0} className={buttonClass} onClick={() => resolve(item, 'consumed')}>먹었어요</button>
-                <button disabled={pending} className={buttonClass} onClick={() => resolve(item, 'discarded')}>버렸어요</button>
+                <button disabled={pending || !food.can('consume')} className={buttonClass} onClick={() => resolve(food, 'consume')}>먹었어요</button>
+                <button disabled={pending} className={buttonClass} onClick={() => resolve(food, 'discard')}>버렸어요</button>
                 <button disabled={pending} className={buttonClass} onClick={() => { setEditingId(item.id); setForm({ ...item, price: String(item.price) }) }}>수정</button>
                 <button disabled={pending} className={buttonClass} onClick={() => { if (confirm(`${item.name}을(를) 삭제할까요?`)) void save(() => deleteDoc(doc(db, 'users', uid, 'items', item.id))) }}>삭제</button>
               </div>
