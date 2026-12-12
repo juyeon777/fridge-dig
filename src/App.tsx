@@ -33,7 +33,7 @@ function App() {
   return (
     <div className="min-h-screen text-slate-800">
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-white/85 px-4 py-3 shadow-sm backdrop-blur">
-        <h1 className="flex items-center gap-2 text-lg font-extrabold">
+        <h1 className="flex shrink-0 items-center gap-2 text-lg font-extrabold whitespace-nowrap">
           <img src="/food/ice.png" alt="" width={28} height={28} />
           냉장고 파먹기
         </h1>
