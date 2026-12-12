@@ -39,8 +39,8 @@ function PantryPage({ uid }: { uid: string }) {
     )
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4 pb-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
+    <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 p-4 pb-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
         <SaveBanner pantry={pantry} />
         <ReportPanel pantry={pantry} />
         <ItemForm
@@ -51,7 +51,7 @@ function PantryPage({ uid }: { uid: string }) {
         />
         <StatusBar pantry={pantry} />
       </div>
-      <div className="lg:order-1">
+      <div className="min-w-0 lg:order-1">
         <ItemList
           pantry={pantry}
           onEdit={(food) => {

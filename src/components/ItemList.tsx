@@ -2,23 +2,33 @@ import type { PantryFacade } from '../application/PantryFacade'
 import type { FoodItem } from '../domain/foodState'
 import type { Storage } from '../domain/item'
 import ItemCard from './ItemCard'
+import Shelf from './Shelf'
 import { usePantryStore } from './usePantry'
 
-const COMPARTMENTS: { storage: Storage; title: string; hint: string; className: string }[] = [
+const COMPARTMENTS: {
+  storage: Storage
+  name: string
+  title: string
+  hint: string
+  className: string
+}[] = [
   {
     storage: 'freezer',
+    name: '냉동실',
     title: '❄️ 냉동실',
     hint: '오래 두고 먹을 것',
     className: 'bg-gradient-to-b from-sky-100 to-sky-50 ring-sky-200',
   },
   {
     storage: 'fridge',
+    name: '냉장실',
     title: '🧊 냉장실',
     hint: '자주 꺼내 먹는 것',
     className: 'bg-gradient-to-b from-slate-50 to-white ring-slate-200',
   },
   {
     storage: 'room',
+    name: '실온',
     title: '🧺 실온 보관',
     hint: '냉장고 옆 선반',
     className: 'bg-gradient-to-b from-amber-50 to-orange-50 ring-amber-200',
@@ -57,11 +67,11 @@ function ItemList({ pantry, onEdit }: Props) {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {COMPARTMENTS.map(({ storage, title, hint, className }) => {
+          {COMPARTMENTS.map(({ storage, name, title, hint, className }) => {
             const items = foods.filter((food) => food.data.storage === storage)
             return (
               <div key={storage} className={`rounded-2xl p-3 ring-1 ${className}`}>
-                <h3 className="mb-2 flex items-baseline gap-2 font-bold text-slate-700">
+                <h3 className="mb-1 flex items-baseline gap-2 font-bold text-slate-700">
                   {title}
                   <span className="text-xs font-normal text-slate-400">
                     {hint} · {items.length}개
@@ -70,7 +80,7 @@ function ItemList({ pantry, onEdit }: Props) {
                 {items.length === 0 ? (
                   <p className="py-3 text-center text-sm text-slate-400">비어 있어요</p>
                 ) : (
-                  <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  <Shelf name={name} count={items.length}>
                     {items.map((food) => (
                       <ItemCard
                         key={food.data.id}
@@ -79,7 +89,7 @@ function ItemList({ pantry, onEdit }: Props) {
                         onEdit={() => onEdit(food)}
                       />
                     ))}
-                  </ul>
+                  </Shelf>
                 )}
               </div>
             )
