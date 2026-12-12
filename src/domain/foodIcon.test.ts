@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { foodIcon } from './foodIcon'
 import type { Category } from './item'
+import source from './foodIcon.ts?raw'
+
+const iconFiles = Object.keys(import.meta.glob('/public/food/*.png'))
 
 const icon = (name: string, category: Category = 'etc') => foodIcon.resolve({ name, category })
 
@@ -29,10 +31,10 @@ describe('Chain of Responsibility: 이름으로 아이콘 찾기', () => {
     expect(icon('정체불명', 'meat')).toBe('cut_of_meat')
   })
 
-  it('찾은 아이콘 파일이 모두 존재한다', async () => {
-    const { readFileSync } = await import('node:fs')
-    const source = readFileSync('src/domain/foodIcon.ts', 'utf8')
+  it('찾은 아이콘 파일이 모두 존재한다', () => {
     const names = new Set([...source.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))
-    for (const name of names) expect(existsSync(`public/food/${name}.png`), name).toBe(true)
+    names.add('fly')
+    names.add('ice')
+    for (const name of names) expect(iconFiles, name).toContain(`/public/food/${name}.png`)
   })
 })

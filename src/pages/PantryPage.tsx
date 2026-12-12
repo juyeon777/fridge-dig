@@ -31,20 +31,35 @@ function PantryPage({ uid }: { uid: string }) {
       </p>
     )
   if (loading === 'loading')
-    return <p className="p-10 text-center text-slate-500">냉장고를 여는 중…</p>
+    return (
+      <p className="flex flex-col items-center gap-2 p-16 text-center text-slate-500">
+        <img src="/food/ice.png" alt="" width={56} height={56} className="float" />
+        냉장고를 여는 중…
+      </p>
+    )
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <SaveBanner pantry={pantry} />
-      <ReportPanel pantry={pantry} />
-      <ItemForm
-        key={editing?.data.id ?? 'new'}
-        pantry={pantry}
-        editing={editing}
-        onDone={() => setEditing(undefined)}
-      />
-      <StatusBar pantry={pantry} />
-      <ItemList pantry={pantry} onEdit={setEditing} />
+    <main className="mx-auto grid max-w-6xl gap-4 p-4 pb-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
+        <SaveBanner pantry={pantry} />
+        <ReportPanel pantry={pantry} />
+        <ItemForm
+          key={editing?.data.id ?? 'new'}
+          pantry={pantry}
+          editing={editing}
+          onDone={() => setEditing(undefined)}
+        />
+        <StatusBar pantry={pantry} />
+      </div>
+      <div className="lg:order-1">
+        <ItemList
+          pantry={pantry}
+          onEdit={(food) => {
+            setEditing(food)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+        />
+      </div>
     </main>
   )
 }

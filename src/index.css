@@ -3,3 +3,77 @@
 :root {
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 }
+
+body {
+  background: #eef3f8;
+}
+
+/* 냉장고 문이 열리는 효과 */
+@keyframes door-open {
+  0% { transform: rotateY(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: rotateY(-105deg); opacity: 0; }
+}
+.fridge-door {
+  transform-origin: left center;
+  animation: door-open 0.9s 0.25s ease-in forwards;
+}
+
+/* 식재료 카드가 나타날 때 */
+@keyframes pop-in {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.pop-in {
+  animation: pop-in 0.25s ease-out both;
+}
+
+/* 임박: 가끔 흔들림 */
+@keyframes wiggle {
+  0%, 84%, 100% { transform: rotate(0); }
+  88% { transform: rotate(-9deg); }
+  92% { transform: rotate(9deg); }
+  96% { transform: rotate(-5deg); }
+}
+.icon-soon {
+  animation: wiggle 2.6s ease-in-out infinite;
+}
+
+/* 만료: 시들고 파리가 날아다님 */
+.icon-expired {
+  filter: grayscale(0.85) brightness(0.9);
+  transform: rotate(-12deg);
+}
+@keyframes fly-around {
+  0% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(10px, -8px) rotate(20deg); }
+  50% { transform: translate(2px, -14px) rotate(-10deg); }
+  75% { transform: translate(-8px, -6px) rotate(15deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+.fly {
+  animation: fly-around 1.8s ease-in-out infinite;
+}
+
+/* 로그인 화면의 떠다니는 식재료 */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* 되돌리기 알림 */
+@keyframes toast-in {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.toast-in {
+  animation: toast-in 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fridge-door { display: none; }
+  .pop-in, .icon-soon, .fly, .float, .toast-in { animation: none; }
+}
