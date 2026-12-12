@@ -17,8 +17,6 @@ function ReportPanel({ pantry, onPick }: Props) {
   const attention = pantry
     .activeFoods()
     .filter((food) => food.stateKey === 'soon' || food.stateKey === 'expired')
-  const urgent = attention.filter((food) => food.stateKey === 'soon').length
-  const expired = attention.length - urgent
 
   return (
     <section className="rounded-2xl bg-gradient-to-br from-sky-600 to-indigo-600 p-5 text-white shadow-lg">
@@ -48,21 +46,9 @@ function ReportPanel({ pantry, onPick }: Props) {
           </p>
         </>
       )}
-      {(urgent > 0 || expired > 0) && (
-        <div className="mt-3 rounded-xl bg-white/15 px-3 py-2 text-sm">
-          <p>
-            {urgent > 0 && (
-              <>
-                ⏰ 3일 안에 먹어야 할 식재료 <b>{urgent}개</b>
-              </>
-            )}
-            {urgent > 0 && expired > 0 && ' · '}
-            {expired > 0 && (
-              <>
-                🪰 기한 지난 식재료 <b>{expired}개</b>
-              </>
-            )}
-          </p>
+      {attention.length > 0 && (
+        <div className="mt-3 rounded-xl bg-white/15 px-3 py-2.5">
+          <h3 className="text-sm font-semibold">⏰ 먼저 챙길 식재료</h3>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {attention.map((food) => (
               <button
@@ -92,7 +78,6 @@ function ReportPanel({ pantry, onPick }: Props) {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-sky-100">누르면 냉장고에서 바로 보여드려요.</p>
         </div>
       )}
     </section>
