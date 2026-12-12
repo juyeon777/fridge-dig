@@ -48,7 +48,7 @@ function ReportPanel({ pantry, onPick }: Props) {
       )}
       {attention.length > 0 && (
         <div className="mt-3 rounded-xl bg-white/15 px-3 py-2.5">
-          <h3 className="text-sm font-semibold">⏰ 먼저 챙길 식재료</h3>
+          <h3 className="text-sm font-semibold">⏰ 기한 임박 식재료</h3>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {attention.map((food) => (
               <button
@@ -56,14 +56,16 @@ function ReportPanel({ pantry, onPick }: Props) {
                 type="button"
                 onClick={() => onPick(food)}
                 aria-label={`${food.data.name} ${dDay(food.daysLeft)} · 냉장고에서 보기`}
-                className="flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-1 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-sky-50 active:scale-95"
+                className="group flex items-center gap-1 rounded-full bg-white py-1 pr-2.5 pl-1 text-xs font-semibold text-slate-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-md active:translate-y-0 active:scale-90"
               >
                 <img
                   src={`/food/${foodIcon.resolve(food.data)}.png`}
                   alt=""
                   width={20}
                   height={20}
-                  className={food.stateKey === 'expired' ? 'grayscale' : ''}
+                  className={`transition duration-200 group-hover:scale-125 group-hover:-rotate-12 ${
+                    food.stateKey === 'expired' ? 'grayscale' : ''
+                  }`}
                 />
                 <span className="max-w-24 truncate">{food.data.name}</span>
                 <span

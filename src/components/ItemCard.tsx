@@ -33,9 +33,9 @@ function ItemCard({ pantry, food, onEdit, highlight = false }: Props) {
   return (
     <li
       data-item-id={food.data.id}
-      className={`${highlight ? 'flash' : 'pop-in'} flex w-40 shrink-0 flex-col items-center gap-1.5 rounded-2xl border-b-4 bg-white/90 p-3 text-center shadow-sm ring-1 ring-black/5 ${style.card}`}
+      className={`${highlight ? 'flash' : 'pop-in'} group flex w-40 shrink-0 flex-col items-center gap-1.5 rounded-2xl border-b-4 bg-white/90 p-3 text-center shadow-sm ring-1 ring-black/5 transition duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-lg ${style.card}`}
     >
-      <FoodIcon name={name} category={category} state={food.stateKey} />
+      <FoodIcon name={name} category={category} state={food.stateKey} className="icon-hop" />
       <p className="w-full truncate font-semibold text-slate-800" title={name}>
         {name}
       </p>

@@ -50,7 +50,7 @@ body {
   to { transform: scale(1); opacity: 1; }
 }
 .pop-in {
-  animation: pop-in 0.25s ease-out both;
+  animation: pop-in 0.25s ease-out backwards;
 }
 
 /* 리포트에서 골라 이동한 카드 */
@@ -60,6 +60,18 @@ body {
 }
 .flash {
   animation: flash 1.6s ease-in-out;
+}
+
+/* 카드에 마우스를 올리면 아이콘이 통통 튑니다(마우스가 있는 기기만). */
+@keyframes hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-8px) scale(1.12); }
+  65% { transform: translateY(0) scale(0.96); }
+}
+@media (hover: hover) {
+  .group:hover .icon-hop {
+    animation: hop 0.55s ease-out;
+  }
 }
 
 /* 임박: 가끔 흔들림 */
@@ -111,4 +123,5 @@ body {
   .fridge-door { display: none; }
   .pop-in, .icon-soon, .fly, .float, .toast-in { animation: none; }
   .flash { animation: none; outline: 4px solid rgb(14 165 233); }
+  .group:hover .icon-hop { animation: none; }
 }
