@@ -69,8 +69,18 @@ function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-100 to-slate-100 p-4 text-slate-800">
       <section className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-xl">
         <div className="mb-6 text-center">
-          <div className="text-5xl" aria-hidden>
-            🧊
+          <div className="flex items-end justify-center gap-2" aria-hidden>
+            {['glass_of_milk', 'carrot', 'ice', 'red_apple', 'fish'].map((icon, i) => (
+              <img
+                key={icon}
+                src={`/food/${icon}.png`}
+                alt=""
+                width={icon === 'ice' ? 64 : 40}
+                height={icon === 'ice' ? 64 : 40}
+                className="float drop-shadow-md"
+                style={{ animationDelay: `${i * 0.35}s` }}
+              />
+            ))}
           </div>
           <h1 className="mt-2 text-2xl font-bold">냉장고 파먹기</h1>
           <p className="mt-1 text-sm text-slate-500">버리기 전에, 먼저 꺼내 먹자</p>

@@ -1,23 +1,25 @@
 import type { PantryFacade } from '../application/PantryFacade'
-import { foodFactories } from '../domain/foodFactory'
 import type { FoodItem, StateKey } from '../domain/foodState'
-import { STORAGE_LABELS } from './labels'
+import FoodIcon from './FoodIcon'
 import { usePantryStatus } from './usePantry'
 
-const STATE_COLORS: Record<StateKey, string> = {
-  fresh: 'border-emerald-400',
-  soon: 'border-amber-400',
-  expired: 'border-rose-400',
-  consumed: 'border-slate-300',
-  discarded: 'border-slate-300',
+const STATE_STYLES: Record<StateKey, { card: string; badge: string }> = {
+  fresh: { card: 'border-emerald-300', badge: 'bg-emerald-100 text-emerald-800' },
+  soon: { card: 'border-amber-300', badge: 'bg-amber-100 text-amber-800' },
+  expired: { card: 'border-rose-300 bg-rose-50/80', badge: 'bg-rose-600 text-white' },
+  consumed: { card: 'border-slate-200', badge: 'bg-slate-100 text-slate-600' },
+  discarded: { card: 'border-slate-200', badge: 'bg-slate-100 text-slate-600' },
 }
-
-const buttonClass = 'rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-40'
 
 function dDay(daysLeft: number) {
   if (daysLeft < 0) return `${-daysLeft}일 지남`
   return daysLeft === 0 ? '오늘까지' : `D-${daysLeft}`
 }
+
+const actionClass =
+  'whitespace-nowrap rounded-lg px-1 py-1.5 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-35'
+const smallClass =
+  'rounded-md px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35'
 
 interface Props {
   pantry: PantryFacade
@@ -27,38 +29,48 @@ interface Props {
 
 function ItemCard({ pantry, food, onEdit }: Props) {
   const { busy } = usePantryStatus(pantry)
-  const { name, category, storage, unsaved } = food.data
+  const { name, category, price, unsaved } = food.data
+  const style = STATE_STYLES[food.stateKey]
 
   return (
-    <li className={`rounded-xl border-l-4 bg-white p-3 ${STATE_COLORS[food.stateKey]}`}>
-      <p className="font-semibold">
-        {foodFactories[category].icon} {name}{' '}
-        <span className="text-sm font-normal text-slate-500">
-          {STORAGE_LABELS[storage]} · {dDay(food.daysLeft)}
-        </span>
-        {unsaved && <span className="ml-2 text-sm font-normal text-amber-700">저장 중…</span>}
+    <li
+      className={`pop-in flex w-40 shrink-0 flex-col items-center gap-1.5 rounded-2xl border-b-4 bg-white/90 p-3 text-center shadow-sm ring-1 ring-black/5 ${style.card}`}
+    >
+      <FoodIcon name={name} category={category} state={food.stateKey} />
+      <p className="w-full truncate font-semibold text-slate-800" title={name}>
+        {name}
       </p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <p className="flex flex-wrap items-center justify-center gap-1 text-xs">
+        <span className={`rounded-full px-2 py-0.5 font-bold ${style.badge}`}>
+          {dDay(food.daysLeft)}
+        </span>
+        {price > 0 && <span className="text-slate-400">{price.toLocaleString()}원</span>}
+        {unsaved && <span className="font-semibold text-amber-700">저장 중…</span>}
+      </p>
+      <div className="mt-1 grid w-full grid-cols-2 gap-1">
         <button
           disabled={busy || !food.can('consume')}
-          className={buttonClass}
+          title={food.can('consume') ? undefined : '만료된 식재료는 먹을 수 없어요'}
+          className={`${actionClass} bg-emerald-50 text-emerald-800 hover:bg-emerald-100`}
           onClick={() => void pantry.consume(food)}
         >
           먹었어요
         </button>
         <button
           disabled={busy || !food.can('discard')}
-          className={buttonClass}
+          className={`${actionClass} bg-rose-50 text-rose-700 hover:bg-rose-100`}
           onClick={() => void pantry.discard(food)}
         >
           버렸어요
         </button>
-        <button disabled={busy || !food.can('edit')} className={buttonClass} onClick={onEdit}>
+      </div>
+      <div className="flex gap-1">
+        <button disabled={busy || !food.can('edit')} className={smallClass} onClick={onEdit}>
           수정
         </button>
         <button
           disabled={busy || !food.can('remove')}
-          className={buttonClass}
+          className={smallClass}
           onClick={() => void pantry.remove(food)}
         >
           삭제

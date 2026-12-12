@@ -12,7 +12,12 @@ function App() {
   useEffect(() => onAuthStateChanged(auth, setUser), [])
 
   if (user === undefined) {
-    return <p className="p-10 text-center text-slate-500">로그인 상태를 확인하고 있어요…</p>
+    return (
+      <p className="flex flex-col items-center gap-2 p-16 text-center text-slate-500">
+        <img src="/food/ice.png" alt="" width={56} height={56} className="float" />
+        로그인 상태를 확인하고 있어요…
+      </p>
+    )
   }
   if (user === null) return <LoginPage />
 
@@ -26,9 +31,12 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
-      <header className="flex items-center justify-between gap-3 bg-white px-4 py-3 shadow-sm">
-        <h1 className="font-bold">🧊 냉장고 파먹기</h1>
+    <div className="min-h-screen text-slate-800">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-white/85 px-4 py-3 shadow-sm backdrop-blur">
+        <h1 className="flex items-center gap-2 text-lg font-extrabold">
+          <img src="/food/ice.png" alt="" width={28} height={28} />
+          냉장고 파먹기
+        </h1>
         <div className="flex min-w-0 items-center gap-3 text-sm">
           <span className="truncate text-slate-500">{user.displayName ?? user.email}</span>
           <button
