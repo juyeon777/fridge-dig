@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PantryFacade } from '../application/PantryFacade'
 import type { FoodItem } from '../domain/foodState'
+import { foodIcon } from '../domain/foodIcon'
 import type { Storage } from '../domain/item'
 import ItemCard from './ItemCard'
 import Shelf from './Shelf'
@@ -51,6 +52,15 @@ function ItemList({ pantry, onEdit }: Props) {
     const timer = setTimeout(() => setDoorOpened(true), 1200)
     return () => clearTimeout(timer)
   }, [])
+  // 좁은 화면에서 펼친 칸. 넓은 화면에서는 늘 모두 펼쳐 둡니다.
+  const [open, setOpen] = useState<ReadonlySet<Storage>>(new Set())
+  const toggle = (storage: Storage) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(storage)) next.delete(storage)
+      else next.add(storage)
+      return next
+    })
   const foods = pantry.activeFoods()
 
   return (
@@ -80,28 +90,71 @@ function ItemList({ pantry, onEdit }: Props) {
         <div className="flex flex-col gap-3">
           {COMPARTMENTS.map(({ storage, name, title, hint, className }) => {
             const items = foods.filter((food) => food.data.storage === storage)
+            const alerts = items.filter(
+              (food) => food.stateKey === 'soon' || food.stateKey === 'expired',
+            ).length
+            const isOpen = open.has(storage)
             return (
               <div key={storage} className={`rounded-2xl p-3 ring-1 ${className}`}>
-                <h3 className="mb-1 flex items-baseline gap-2 font-bold text-slate-700">
-                  {title}
-                  <span className="text-xs font-normal text-slate-400">
-                    {hint} · {items.length}개
-                  </span>
+                <h3 className="font-bold text-slate-700">
+                  {/* 좁은 화면에서는 눌러서 칸을 펼치고 접습니다. */}
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggle(storage)}
+                    className="flex w-full items-center gap-2 text-left lg:pointer-events-none"
+                  >
+                    <span className="shrink-0">{title}</span>
+                    <span className="hidden text-xs font-normal text-slate-400 lg:inline">
+                      {hint} · {items.length}개
+                    </span>
+                    <span className="ml-auto flex min-w-0 items-center gap-1.5 lg:hidden">
+                      {!isOpen && (
+                        <span aria-hidden className="flex -space-x-1.5 overflow-hidden">
+                          {items.slice(0, 4).map((food) => (
+                            <img
+                              key={food.data.id}
+                              src={`/food/${foodIcon.resolve(food.data)}.png`}
+                              alt=""
+                              width={26}
+                              height={26}
+                              className="rounded-full bg-white/80 p-0.5 ring-1 ring-black/5"
+                            />
+                          ))}
+                        </span>
+                      )}
+                      {alerts > 0 && (
+                        <span className="rounded-full bg-rose-600 px-1.5 text-[11px] leading-5 text-white">
+                          <span className="sr-only">확인 필요 </span>
+                          {alerts}
+                        </span>
+                      )}
+                      <span className="text-sm font-semibold text-slate-500">{items.length}개</span>
+                      <span
+                        aria-hidden
+                        className={`text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      >
+                        ▾
+                      </span>
+                    </span>
+                  </button>
                 </h3>
-                {items.length === 0 ? (
-                  <p className="py-3 text-center text-sm text-slate-400">비어 있어요</p>
-                ) : (
-                  <Shelf name={name} count={items.length}>
-                    {items.map((food) => (
-                      <ItemCard
-                        key={food.data.id}
-                        pantry={pantry}
-                        food={food}
-                        onEdit={() => onEdit(food)}
-                      />
-                    ))}
-                  </Shelf>
-                )}
+                <div className={isOpen ? 'mt-1' : 'hidden lg:mt-1 lg:block'}>
+                  {items.length === 0 ? (
+                    <p className="py-3 text-center text-sm text-slate-400">비어 있어요</p>
+                  ) : (
+                    <Shelf name={name} count={items.length}>
+                      {items.map((food) => (
+                        <ItemCard
+                          key={food.data.id}
+                          pantry={pantry}
+                          food={food}
+                          onEdit={() => onEdit(food)}
+                        />
+                      ))}
+                    </Shelf>
+                  )}
+                </div>
               </div>
             )
           })}
