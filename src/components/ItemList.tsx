@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { PantryFacade } from '../application/PantryFacade'
 import type { FoodItem } from '../domain/foodState'
 import type { Storage } from '../domain/item'
@@ -43,6 +44,13 @@ interface Props {
 /** 보관 방식별 칸으로 나눈 냉장고 */
 function ItemList({ pantry, onEdit }: Props) {
   usePantryStore(pantry)
+  // 문은 처음 한 번만 열립니다. 폰에서 탭을 오가도 다시 닫히지 않게 합니다.
+  // 문이 열리는 도중 탭을 바꿔 애니메이션이 끊겨도, 시간이 지나면 문을 치웁니다.
+  const [doorOpened, setDoorOpened] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setDoorOpened(true), 1200)
+    return () => clearTimeout(timer)
+  }, [])
   const foods = pantry.activeFoods()
 
   return (
@@ -52,12 +60,15 @@ function ItemList({ pantry, onEdit }: Props) {
       className="relative rounded-[2rem] border-[10px] border-slate-200 bg-slate-100 p-3 shadow-xl [perspective:1200px] sm:p-4"
     >
       {/* 처음 열 때 문이 열리는 효과 (클릭을 막지 않음) */}
-      <div
-        aria-hidden
-        className="fridge-door pointer-events-none absolute inset-0 z-10 rounded-[1.4rem] bg-gradient-to-br from-slate-200 via-white to-slate-300 shadow-inner"
-      >
-        <div className="absolute top-1/2 right-5 h-24 w-2.5 -translate-y-1/2 rounded-full bg-slate-400/70" />
-      </div>
+      {!doorOpened && (
+        <div
+          aria-hidden
+          className="fridge-door pointer-events-none absolute inset-0 z-10 rounded-[1.4rem] bg-gradient-to-br from-slate-200 via-white to-slate-300 shadow-inner"
+          onAnimationEnd={() => setDoorOpened(true)}
+        >
+          <div className="absolute top-1/2 right-5 h-24 w-2.5 -translate-y-1/2 rounded-full bg-slate-400/70" />
+        </div>
+      )}
 
       {foods.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center text-slate-500">

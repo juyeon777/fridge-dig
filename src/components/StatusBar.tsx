@@ -12,7 +12,7 @@ function StatusBar({ pantry }: { pantry: PantryFacade }) {
         </p>
       )}
       {undoLabel && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4 flex justify-center px-4">
           <div
             aria-live="polite"
             className="toast-in pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl bg-slate-900/95 px-4 py-3 text-sm text-white shadow-2xl"

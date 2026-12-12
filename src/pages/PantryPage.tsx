@@ -3,6 +3,7 @@ import { createPantry } from '../application/createPantry'
 import { tabTitleObserver } from '../application/tabTitleObserver'
 import ItemForm from '../components/ItemForm'
 import ItemList from '../components/ItemList'
+import MobileNav, { type MobileTab } from '../components/MobileNav'
 import ReportPanel from '../components/ReportPanel'
 import SaveBanner from '../components/SaveBanner'
 import StatusBar from '../components/StatusBar'
@@ -13,6 +14,9 @@ import type { FoodItem } from '../domain/foodState'
 function PantryPage({ uid }: { uid: string }) {
   const [pantry] = useState(() => createPantry(uid))
   const [editing, setEditing] = useState<FoodItem>()
+  // 좁은 화면에서 지금 보여줄 화면. 넓은 화면에서는 모두 보입니다.
+  const [tab, setTab] = useState<MobileTab>('fridge')
+  const shown = (key: MobileTab) => (tab === key ? '' : 'hidden lg:block')
   const { loading } = usePantryStore(pantry)
 
   useEffect(() => {
@@ -38,29 +42,45 @@ function PantryPage({ uid }: { uid: string }) {
       </p>
     )
 
+  const changeTab = (next: MobileTab) => {
+    setTab(next)
+    window.scrollTo({ top: 0 })
+  }
+
   return (
-    <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 p-4 pb-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
-        <SaveBanner pantry={pantry} />
-        <ReportPanel pantry={pantry} />
-        <ItemForm
-          key={editing?.data.id ?? 'new'}
-          pantry={pantry}
-          editing={editing}
-          onDone={() => setEditing(undefined)}
-        />
-        <StatusBar pantry={pantry} />
-      </div>
-      <div className="min-w-0 lg:order-1">
-        <ItemList
-          pantry={pantry}
-          onEdit={(food) => {
-            setEditing(food)
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-          }}
-        />
-      </div>
-    </main>
+    <>
+      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 p-4 pb-28 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:pb-24">
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
+          <SaveBanner pantry={pantry} />
+          <div className={shown('report')}>
+            <ReportPanel pantry={pantry} />
+          </div>
+          <div className={shown('add')}>
+            <ItemForm
+              key={editing?.data.id ?? 'new'}
+              pantry={pantry}
+              editing={editing}
+              onDone={() => {
+                // 수정을 마치면 냉장고로 돌아가고, 새로 넣을 때는 이어서 넣도록 머뭅니다.
+                if (editing) changeTab('fridge')
+                setEditing(undefined)
+              }}
+            />
+          </div>
+          <StatusBar pantry={pantry} />
+        </div>
+        <div className={`min-w-0 lg:order-1 ${shown('fridge')}`}>
+          <ItemList
+            pantry={pantry}
+            onEdit={(food) => {
+              setEditing(food)
+              changeTab('add')
+            }}
+          />
+        </div>
+      </main>
+      <MobileNav pantry={pantry} tab={tab} onChange={changeTab} />
+    </>
   )
 }
 

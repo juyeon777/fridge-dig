@@ -21,13 +21,18 @@ function ItemForm({ pantry, editing, onDone }: Props) {
   const [draft, setDraft] = useState<ItemDraft>(() =>
     editing ? pantry.draftOf(editing) : pantry.newDraft(),
   )
+  const [added, setAdded] = useState('')
   const expiryLocked = editing !== undefined && !editing.can('changeExpiry')
 
-  const change = (patch: Partial<ItemDraft>) => setDraft(pantry.changeDraft(draft, patch, editing))
+  const change = (patch: Partial<ItemDraft>) => {
+    setAdded('')
+    setDraft(pantry.changeDraft(draft, patch, editing))
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (await pantry.submit(draft, editing)) {
+      if (!editing) setAdded(draft.name.trim())
       setDraft(pantry.newDraft())
       onDone()
     }
@@ -125,6 +130,9 @@ function ItemForm({ pantry, editing, onDone }: Props) {
           </button>
         )}
       </fieldset>
+      <p aria-live="polite" className="mt-2 min-h-5 text-center text-sm font-semibold text-emerald-700">
+        {added && `‘${added}’을(를) 냉장고에 넣었어요`}
+      </p>
     </form>
   )
 }
