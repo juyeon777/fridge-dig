@@ -1,6 +1,7 @@
 import type { PantryFacade } from '../application/PantryFacade'
 import type { FoodItem, StateKey } from '../domain/foodState'
 import FoodIcon from './FoodIcon'
+import { dDay } from './labels'
 import { usePantryStatus } from './usePantry'
 
 const STATE_STYLES: Record<StateKey, { card: string; badge: string }> = {
@@ -9,11 +10,6 @@ const STATE_STYLES: Record<StateKey, { card: string; badge: string }> = {
   expired: { card: 'border-rose-300 bg-rose-50/80', badge: 'bg-rose-600 text-white' },
   consumed: { card: 'border-slate-200', badge: 'bg-slate-100 text-slate-600' },
   discarded: { card: 'border-slate-200', badge: 'bg-slate-100 text-slate-600' },
-}
-
-function dDay(daysLeft: number) {
-  if (daysLeft < 0) return `${-daysLeft}일 지남`
-  return daysLeft === 0 ? '오늘까지' : `D-${daysLeft}`
 }
 
 const actionClass =
@@ -25,16 +21,19 @@ interface Props {
   pantry: PantryFacade
   food: FoodItem
   onEdit: () => void
+  /** 리포트에서 골라 이동해 왔을 때 잠깐 반짝입니다. */
+  highlight?: boolean
 }
 
-function ItemCard({ pantry, food, onEdit }: Props) {
+function ItemCard({ pantry, food, onEdit, highlight = false }: Props) {
   const { busy } = usePantryStatus(pantry)
   const { name, category, price, unsaved } = food.data
   const style = STATE_STYLES[food.stateKey]
 
   return (
     <li
-      className={`pop-in flex w-40 shrink-0 flex-col items-center gap-1.5 rounded-2xl border-b-4 bg-white/90 p-3 text-center shadow-sm ring-1 ring-black/5 ${style.card}`}
+      data-item-id={food.data.id}
+      className={`${highlight ? 'flash' : 'pop-in'} flex w-40 shrink-0 flex-col items-center gap-1.5 rounded-2xl border-b-4 bg-white/90 p-3 text-center shadow-sm ring-1 ring-black/5 ${style.card}`}
     >
       <FoodIcon name={name} category={category} state={food.stateKey} />
       <p className="w-full truncate font-semibold text-slate-800" title={name}>

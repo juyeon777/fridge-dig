@@ -40,10 +40,12 @@ const COMPARTMENTS: {
 interface Props {
   pantry: PantryFacade
   onEdit: (food: FoodItem) => void
+  /** 보여줄 식재료. 같은 식재료를 다시 골라도 반응하도록 seq를 함께 받습니다. */
+  focus?: { id: string; seq: number }
 }
 
 /** 보관 방식별 칸으로 나눈 냉장고 */
-function ItemList({ pantry, onEdit }: Props) {
+function ItemList({ pantry, onEdit, focus }: Props) {
   usePantryStore(pantry)
   // 문은 처음 한 번만 열립니다. 폰에서 탭을 오가도 다시 닫히지 않게 합니다.
   // 문이 열리는 도중 탭을 바꿔 애니메이션이 끊겨도, 시간이 지나면 문을 치웁니다.
@@ -62,6 +64,31 @@ function ItemList({ pantry, onEdit }: Props) {
       return next
     })
   const foods = pantry.activeFoods()
+
+  // 리포트에서 고른 식재료: 그 칸을 펼치고, 카드로 스크롤한 뒤 잠깐 반짝입니다.
+  const [flashId, setFlashId] = useState<string>()
+  useEffect(() => {
+    if (!focus) return
+    const target = pantry.activeFoods().find((food) => food.data.id === focus.id)
+    if (!target) return
+    // 화면이 바뀐 뒤(탭 전환) 칸을 펼치고, 펼쳐진 다음 스크롤합니다.
+    const expand = setTimeout(() => {
+      setOpen((prev) => new Set(prev).add(target.data.storage))
+      setFlashId(undefined)
+    }, 0)
+    const show = setTimeout(() => {
+      setFlashId(focus.id)
+      document
+        .querySelector(`[data-item-id="${CSS.escape(focus.id)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
+    }, 80)
+    const clear = setTimeout(() => setFlashId(undefined), 2000)
+    return () => {
+      clearTimeout(expand)
+      clearTimeout(show)
+      clearTimeout(clear)
+    }
+  }, [focus, pantry])
 
   return (
     <div
@@ -150,6 +177,7 @@ function ItemList({ pantry, onEdit }: Props) {
                           pantry={pantry}
                           food={food}
                           onEdit={() => onEdit(food)}
+                          highlight={food.data.id === flashId}
                         />
                       ))}
                     </Shelf>

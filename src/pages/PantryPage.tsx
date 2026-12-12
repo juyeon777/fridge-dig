@@ -16,6 +16,7 @@ function PantryPage({ uid }: { uid: string }) {
   const [editing, setEditing] = useState<FoodItem>()
   // 좁은 화면에서 지금 보여줄 화면. 넓은 화면에서는 모두 보입니다.
   const [tab, setTab] = useState<MobileTab>('fridge')
+  const [focus, setFocus] = useState<{ id: string; seq: number }>()
   const shown = (key: MobileTab) => (tab === key ? '' : 'hidden lg:block')
   const { loading } = usePantryStore(pantry)
 
@@ -53,7 +54,13 @@ function PantryPage({ uid }: { uid: string }) {
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
           <SaveBanner pantry={pantry} />
           <div className={shown('report')}>
-            <ReportPanel pantry={pantry} />
+            <ReportPanel
+              pantry={pantry}
+              onPick={(food) => {
+                setTab('fridge')
+                setFocus((prev) => ({ id: food.data.id, seq: (prev?.seq ?? 0) + 1 }))
+              }}
+            />
           </div>
           <div className={shown('add')}>
             <ItemForm
@@ -72,6 +79,7 @@ function PantryPage({ uid }: { uid: string }) {
         <div className={`min-w-0 lg:order-1 ${shown('fridge')}`}>
           <ItemList
             pantry={pantry}
+            focus={focus}
             onEdit={(food) => {
               setEditing(food)
               changeTab('add')

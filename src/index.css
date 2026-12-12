@@ -53,6 +53,15 @@ body {
   animation: pop-in 0.25s ease-out both;
 }
 
+/* 리포트에서 골라 이동한 카드 */
+@keyframes flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(14 165 233 / 0); transform: scale(1); }
+  20%, 60% { box-shadow: 0 0 0 5px rgb(14 165 233 / 0.7); transform: scale(1.04); }
+}
+.flash {
+  animation: flash 1.6s ease-in-out;
+}
+
 /* 임박: 가끔 흔들림 */
 @keyframes wiggle {
   0%, 84%, 100% { transform: rotate(0); }
@@ -101,4 +110,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .fridge-door { display: none; }
   .pop-in, .icon-soon, .fly, .float, .toast-in { animation: none; }
+  .flash { animation: none; outline: 4px solid rgb(14 165 233); }
 }
