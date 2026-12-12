@@ -17,9 +17,12 @@
 | 로그인 | 이메일·비밀번호 회원가입·로그인, Google 로그인, 로그아웃. 로그인해야 냉장고가 보입니다. |
 | 식재료 등록·수정·삭제 | 이름, 가격, 분류, 보관 방식, 구매일, 소비기한 |
 | 소비기한 제안 | 분류와 보관 방식(냉장·냉동·실온)에 따라 자동 계산 |
-| 신선도 표시 | 신선(초록), 임박 3일 이하(노랑), 만료(빨강). 탭 제목에 급한 식재료 개수 표시 |
+| 냉장고 화면 | 냉동실·냉장실·실온 칸에 나눠 담고, 칸마다 가로로 넘겨 보기. 이름에 맞는 3D 아이콘 자동 선택(예: 감자 🥔, 대패삼겹살 🥩) |
+| 신선도 표시 | 신선(초록), 임박 3일 이하(노랑·아이콘 흔들림), 만료(빨강·시든 아이콘과 파리). 탭 제목에 급한 식재료 개수 표시 |
 | 소비·폐기 처리 | "먹었어요"·"버렸어요"와 되돌리기 |
-| 이번 달 리포트 | 소비율과 버린 금액 |
+| 이번 달 리포트 | 소비율, 버린 금액, **기한 임박 식재료** 목록. 식재료를 누르면 냉장고의 해당 카드로 이동해 강조 |
+| 폰 화면 | 아래 탭바(냉장고·넣기·리포트)로 전환, 칸은 접어 두고 개수·임박 배지만 표시, 눌러서 펼치기 |
+| 홈 화면 추가 | 아이폰·안드로이드 홈 화면에 앱 아이콘으로 추가하면 주소창 없이 앱처럼 열림 |
 
 ## 서비스 규칙
 
@@ -37,19 +40,20 @@
 | 구분 | 사용 기술 |
 |---|---|
 | 프런트엔드 | React 19, TypeScript, Vite, Tailwind CSS |
+| 아이콘 | [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) 3D (MIT, [`public/food/LICENSE`](public/food/LICENSE)) |
 | 인증 · 데이터 | Firebase Authentication, Cloud Firestore |
 | 테스트 · CI | Vitest, Firebase 에뮬레이터, GitHub Actions |
 | 배포 | JCloud (Ubuntu 24.04, nginx) |
 
 ## 코드 구조와 디자인 패턴
 
-화면, 처리 규칙, 데이터 접근을 나누고 디자인 패턴 8종을 적용했습니다.
+화면, 처리 규칙, 데이터 접근을 나누고 디자인 패턴 9종을 적용했습니다.
 
 ```
 src/
 ├─ pages/, components/   화면: 입력과 결과 표시만 담당
 ├─ application/          사용 흐름: Facade, Observer, Command
-├─ domain/               처리 규칙: Strategy, State, Factory Method
+├─ domain/               처리 규칙: Strategy, State, Factory Method, Chain of Responsibility
 └─ data/                 데이터 접근: Repository, Adapter (Firebase는 여기서만 사용)
 ```
 
@@ -63,8 +67,9 @@ src/
 | Observer | 변경 시 목록·리포트·탭 제목 갱신 | `src/application/Subject.ts`, `tabTitleObserver.ts` |
 | Command | 먹었어요·버렸어요·삭제와 되돌리기 | `src/application/commands.ts` |
 | Facade | 화면이 쓰는 단일 창구 | `src/application/PantryFacade.ts` |
+| Chain of Responsibility | 이름으로 아이콘 찾기: 한 글자 정확히 일치 → 낱말 포함(긴 낱말 우선) → 분류 기본 아이콘 | `src/domain/foodIcon.ts` |
 
-패턴 적용 전 구조는 [PR #5](https://github.com/juyeon777/fridge-dig/pull/5)의 `PantryPage.tsx` 하나에 모든 코드가 있던 형태이며, 패턴별 변경은 PR #11, #12, #8, #9, #10에서 확인할 수 있습니다.
+패턴 적용 전 구조는 [PR #5](https://github.com/juyeon777/fridge-dig/pull/5)의 `PantryPage.tsx` 하나에 모든 코드가 있던 형태이며, 패턴별 변경은 PR #11, #12, #8, #9, #10, #17(Chain of Responsibility)에서 확인할 수 있습니다.
 
 ## 데이터 구조와 접근 권한
 
@@ -103,8 +108,8 @@ npm run dev                  # http://localhost:5173
 |---|---|
 | `npm run dev` | 개발 서버 실행 |
 | `npm run build` | 타입 검사 후 프로덕션 빌드 (`dist/`) |
-| `npm test` | 처리 규칙 단위 테스트 (Firebase 불필요) |
-| `npm run test:rules` | Security Rules 테스트 (Firestore 에뮬레이터, **Java 21 이상** 필요) |
+| `npm test` | 처리 규칙 단위 테스트 49개 (Firebase 불필요) |
+| `npm run test:rules` | Security Rules 테스트 12개 (Firestore 에뮬레이터, **Java 21 이상** 필요) |
 | `npm run lint` | 코드 검사 |
 
 실제 Firebase 대신 에뮬레이터로 화면을 확인하려면 에뮬레이터를 켠 상태에서 `VITE_USE_EMULATOR=true npm run dev`로 실행합니다.
@@ -132,11 +137,15 @@ JCLOUD_KEY=~/.ssh/<키 파일>.pem JCLOUD_PORT=<SSH 포트> ./deploy/deploy.sh
 
 테스트 계정(A, B)의 아이디와 비밀번호는 **LMS 제출란**에 기재했습니다. 계정 A에는 시연 데이터가 들어 있습니다.
 
+> 신선·임박·만료 상태는 확인하는 날짜 기준으로 계산됩니다. 2026-12-12에 넣은 시연 데이터라 우유·삼겹살·사과는 12월 중순 이후 만료로 보이며, 이번 달 리포트는 매월 1일에 새로 집계됩니다.
+
 1. 배포 주소에 접속해 계정 A로 로그인합니다.
-2. 빨간색 "시금치"(만료)의 **먹었어요**가 비활성인 것을 확인합니다.
-3. "우유"의 **먹었어요** → 아래 **되돌리기**를 눌러 봅니다.
-4. 새 식재료를 넣고 새로고침해 유지되는지 확인합니다.
-5. 로그아웃 후 계정 B로 로그인하면 A의 식재료가 보이지 않습니다.
+2. 냉장실의 빨간색 "시금치"(만료, 파리 아이콘)의 **먹었어요**가 비활성인 것을 확인합니다.
+3. 리포트의 **기한 임박 식재료**에서 식재료를 누르면 냉장고의 해당 카드로 이동해 강조됩니다.
+4. 냉동실 "대패삼겹살"(기한 2027-03-10)의 **먹었어요** → 화면 아래 **되돌리기**를 눌러 봅니다.
+5. 새 식재료를 넣고(이름에 맞는 아이콘이 미리 보임) 새로고침해 유지되는지 확인합니다.
+6. 로그아웃 후 계정 B로 로그인하면 A의 식재료가 보이지 않습니다.
+7. 폰(또는 브라우저 폭 1024px 미만)에서는 아래 탭바로 냉장고·넣기·리포트를 오가고, 칸을 눌러 펼칩니다.
 
 ## 검증 결과
 
