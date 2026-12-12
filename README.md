@@ -14,7 +14,7 @@
 
 | 기능 | 설명 |
 |---|---|
-| 로그인 | 이메일·비밀번호 회원가입과 로그인, 로그아웃. 로그인해야 냉장고가 보입니다. |
+| 로그인 | 이메일·비밀번호 회원가입·로그인, Google 로그인, 로그아웃. 로그인해야 냉장고가 보입니다. |
 | 식재료 등록·수정·삭제 | 이름, 가격, 분류, 보관 방식, 구매일, 소비기한 |
 | 소비기한 제안 | 분류와 보관 방식(냉장·냉동·실온)에 따라 자동 계산 |
 | 신선도 표시 | 신선(초록), 임박 3일 이하(노랑), 만료(빨강). 탭 제목에 급한 식재료 개수 표시 |
@@ -116,7 +116,7 @@ npx firebase emulators:start --only auth,firestore --project fridge-dig
 ## Firebase 설정 (재현 방법)
 
 1. Firebase 프로젝트를 만들고 **웹 앱**을 등록해 설정값을 `.env.local`에 입력합니다.
-2. **Authentication → 로그인 방법**에서 이메일/비밀번호를 사용 설정합니다.
+2. **Authentication → 로그인 방법**에서 이메일/비밀번호와 Google을 사용 설정합니다.
 3. **Authentication → 설정 → 승인된 도메인**에 배포 도메인(`s.jedutools.io`)을 추가합니다.
 4. **Firestore Database**를 만들고(위치 `asia-northeast3`, 프로덕션 모드) **규칙** 탭에 [`firestore.rules`](firestore.rules)를 게시합니다.
 
