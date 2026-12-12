@@ -65,7 +65,7 @@ function ItemForm({ pantry, editing, onDone }: Props) {
           onChange={(e) => change({ price: e.target.value })}
         />
         <select
-          className={inputClass}
+          className={`${inputClass} select-chevron`}
           aria-label="분류"
           value={draft.category}
           onChange={(e) => change({ category: e.target.value as Category })}
@@ -77,7 +77,7 @@ function ItemForm({ pantry, editing, onDone }: Props) {
           ))}
         </select>
         <select
-          className={inputClass}
+          className={`${inputClass} select-chevron`}
           aria-label="보관"
           value={draft.storage}
           onChange={(e) => change({ storage: e.target.value as Storage })}
