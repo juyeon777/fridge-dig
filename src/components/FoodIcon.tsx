@@ -12,13 +12,14 @@ interface Props {
   category: Category
   state?: StateKey
   size?: number
+  className?: string
 }
 
 /** 이름에 맞는 3D 아이콘과 신선도 효과 */
-function FoodIcon({ name, category, state = 'fresh', size = 56 }: Props) {
+function FoodIcon({ name, category, state = 'fresh', size = 56, className = '' }: Props) {
   const icon = foodIcon.resolve({ name, category })
   return (
-    <span className="relative inline-block" style={{ width: size, height: size }}>
+    <span className={`relative inline-block ${className}`} style={{ width: size, height: size }}>
       <img
         src={`/food/${icon}.png`}
         alt=""
