@@ -93,20 +93,20 @@ function ItemForm({ pantry, editing, onDone }: Props) {
             </option>
           ))}
         </select>
-        <label className="text-sm">
+        <label className="min-w-0 text-sm">
           구매일
           <input
             type="date"
-            className={inputClass}
+            className={`${inputClass} date-input`}
             value={draft.purchasedOn}
             onChange={(e) => change({ purchasedOn: e.target.value })}
           />
         </label>
-        <label className="text-sm">
+        <label className="min-w-0 text-sm">
           소비기한
           <input
             type="date"
-            className={inputClass}
+            className={`${inputClass} date-input`}
             disabled={expiryLocked}
             value={draft.expiresOn}
             onChange={(e) => change({ expiresOn: e.target.value })}
